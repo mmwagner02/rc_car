@@ -17,6 +17,15 @@ const uint16_t mid = 512;
 const uint16_t hrt = 520; // hi read threshold
 const uint16_t lrt = 500; // lo read threshold
 
+const unsigned long SIGNAL_TIMEOUT_MS = 5000;
+const unsigned long LOOP_DELAY_MS = 50;
+const uint8_t MIN_MOTOR_SPEED = 50;
+const uint16_t ADC_MAX = 1023;
+const uint8_t PWM_MAX = 255;
+const int16_t TURN_FACTOR_RANGE = 200;
+const uint8_t TURN_DEADZONE = 5;
+const unsigned long DEBUG_DELAY_MS = 500;
+
 RH_NRF24 driver;
 uint8_t msg[MSG_LENGTH];
 uint8_t bytesCopied;
@@ -49,7 +58,7 @@ void setup () {
 }
 
 long elapsedms = 0;
-long delayms = 50;
+long delayms = LOOP_DELAY_MS;
 
 void loop () {
   #ifdef STATUS
@@ -61,7 +70,7 @@ void loop () {
     #ifdef DEBUG
     if (elapsedms % 1000 == 0) Serial.println(elapsedms);
     #endif
-    if (elapsedms > 5000) resetFunc();
+    if (elapsedms > SIGNAL_TIMEOUT_MS) resetFunc();
     delay(delayms);
 
     return;
@@ -73,7 +82,7 @@ void loop () {
   
   uint16_t xread = word(msg[0], msg[1]);
   uint16_t yread = word(msg[2], msg[3]);
-  boolean  bread = msg[4];
+  bool  bread = msg[4];
   #ifdef DEBUG
   Serial.print  (xread); Serial.print(" ");
   Serial.print  (yread); Serial.print(" ");
@@ -81,20 +90,20 @@ void loop () {
   #endif
   digitalWrite(HORN_PIN,bread);
 
-  int16_t turnFactor = map(yread, 0, 1023, -200, 200);
-  if (abs(turnFactor) < 5) turnFactor = 0;
+  int16_t turnFactor = map(yread, 0, ADC_MAX, -TURN_FACTOR_RANGE, TURN_FACTOR_RANGE);
+  if (abs(turnFactor) < TURN_DEADZONE) turnFactor = 0;
 
 
   uint8_t motorSpeed;
   bool halt = false;
   if (xread > hrt) { //forwards
-    motorSpeed = map(xread, mid, 1023, 0, 255);
+    motorSpeed = map(xread, mid, ADC_MAX, 0, PWM_MAX);
     digitalWrite(LEFT_CTRLA_PIN, LOW);
     digitalWrite(LEFT_CTRLB_PIN, HIGH);
     digitalWrite(RIGHT_CTRLA_PIN, LOW);
     digitalWrite(RIGHT_CTRLB_PIN, HIGH);
   } else if (xread < lrt) {
-    motorSpeed = map(xread, mid, 0, 0, 255);
+    motorSpeed = map(xread, mid, 0, 0, PWM_MAX);
     digitalWrite(LEFT_CTRLA_PIN, HIGH);
     digitalWrite(LEFT_CTRLB_PIN, LOW);
     digitalWrite(RIGHT_CTRLA_PIN, HIGH);
@@ -108,15 +117,15 @@ void loop () {
     digitalWrite(RIGHT_CTRLB_PIN, LOW);
   }
   if (!halt) {
-    analogWrite(LEFT_SPEED_PIN,  constrain(motorSpeed - turnFactor, 50, 255));
-    analogWrite(RIGHT_SPEED_PIN, constrain(motorSpeed + turnFactor, 50, 255));
+    analogWrite(LEFT_SPEED_PIN,  constrain(motorSpeed - turnFactor, MIN_MOTOR_SPEED, PWM_MAX));
+    analogWrite(RIGHT_SPEED_PIN, constrain(motorSpeed + turnFactor, MIN_MOTOR_SPEED, PWM_MAX));
   }
     #ifdef DEBUG
   Serial.print ("turn Factor "); Serial.println(turnFactor);
   Serial.print ("motor Speed "); Serial.println(motorSpeed);
   #endif
   #ifdef DEBUG
-  delay(500);
+  delay(DEBUG_DELAY_MS);
   #endif
   return;
 }

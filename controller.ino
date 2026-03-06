@@ -10,9 +10,11 @@ const int bpin = 4;
 
 RH_NRF24 driver;//(9,10);
 
-boolean carStatus = false;
+bool carStatus = false;
 long carStatusTime = 0;
 const int carStatusPin = 2;
+const unsigned long DEBUG_DELAY_MS = 1000;
+const unsigned long CAR_STATUS_TIMEOUT_MS = 5000;
 
 void setup() {
   #ifdef DEBUG
@@ -38,9 +40,8 @@ void setup() {
   Serial.println ("boot! 2");
   #endif
 }
-boolean buttonRead(const int pin) {
-//  return (analogRead(pin) == 0);
-    return !digitalRead(pin);
+bool buttonRead(const int pin) {
+  return !digitalRead(pin);
 }
 /*
  * Loop!
@@ -49,7 +50,7 @@ void loop() {
   uint8_t  msg[MSG_LENGTH];
   uint16_t xread = analogRead(xpin);
   uint16_t yread = analogRead(ypin);
-  boolean  bread = buttonRead(bpin);
+  bool  bread = buttonRead(bpin);
   #ifdef DEBUG
   Serial.print(xread); Serial.print(" ");
   Serial.print(yread); Serial.print(" ");
@@ -58,13 +59,13 @@ void loop() {
   msg[0] = highByte(xread);msg[1] = lowByte(xread);
   msg[2] = highByte(yread);msg[3] = lowByte(yread);
   msg[4] = (uint8_t)bread;
-  driver.send(msg, (uint8_t)sizeof(msg));
+  driver.send(msg, MSG_LENGTH);
 
   #ifdef STATUS
   recvStatus();
   #endif
   #ifdef DEBUG
-  delay(1000);
+  delay(DEBUG_DELAY_MS);
   #endif
 }
 
@@ -90,7 +91,7 @@ void recvStatus() {
     Serial.println("No status available");
   }
   #endif
-  if (millis()-carStatusTime > 5000) {
+  if (millis()-carStatusTime > CAR_STATUS_TIMEOUT_MS) {
     digitalWrite(carStatusPin, LOW);
     #ifdef DEBUG
     Serial.println("We have not heard from the car");
